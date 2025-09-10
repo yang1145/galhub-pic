@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员面板 - GalHub图传</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        h1 {
+            color: #333;
+            margin: 0;
+        }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .logout-btn {
+            padding: 8px 16px;
+            background-color: #dc3545;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+        }
+        .logout-btn:hover {
+            background-color: #c82333;
+        }
+        .upload-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #eee;
+            border-radius: 4px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+        }
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .btn {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        .images-list {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .images-list th, .images-list td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        .images-list th {
+            background-color: #f8f9fa;
+        }
+        .image-preview {
+            max-width: 100px;
+            max-height: 100px;
+        }
+        .alias-form {
+            display: flex;
+            gap: 10px;
+        }
+        .alias-input {
+            flex: 1;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .update-btn {
+            padding: 5px 10px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .update-btn:hover {
+            background-color: #218838;
+        }
+        .delete-btn {
+            padding: 5px 10px;
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .delete-btn:hover {
+            background-color: #c82333;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>GalHub图传 - 管理员面板</h1>
+            <div class="user-info">
+                <span>欢迎，{{ session.username }}!</span>
+                <a href="{{ url_for('admin_logout') }}" class="logout-btn">登出</a>
+            </div>
+        </header>
+        
+        <section class="upload-section">
+            <h2>上传图片</h2>
+            <form id="upload-form" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="image">选择图片</label>
+                    <input type="file" id="image" name="image" accept="image/*" required>
+                </div>
+                <button type="submit" class="btn">上传</button>
+            </form>
+        </section>
+        
+        <section>
+            <h2>图片列表</h2>
+            <table class="images-list">
+                <thead>
+                    <tr>
+                        <th>预览</th>
+                        <th>文件名</th>
+                        <th>别名</th>
+                        <th>上传日期</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for image in images %}
+                    <tr id="image-row-{{ image.id }}">
+                        <td>
+                            <img src="{{ url_for('static', filename=image.filename) }}" alt="{{ image.filename }}" class="image-preview">
+                        </td>
+                        <td>{{ image.filename }}</td>
+                        <td>
+                            <form class="alias-form" data-id="{{ image.id }}">
+                                <input type="text" class="alias-input" value="{{ image.alias or image.filename }}" name="alias">
+                                <button type="submit" class="update-btn">更新</button>
+                            </form>
+                        </td>
+                        <td>{{ image.upload_date }}</td>
+                        <td>
+                            <div class="action-buttons">
+                                <button class="copy-btn" data-filename="{{ image.filename }}">复制链接</button>
+                                <button class="delete-btn" data-id="{{ image.id }}" data-filename="{{ image.filename }}">删除</button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    </div>
+    
+    <script>
+        // 处理图片上传
+        document.getElementById('upload-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            const imageFile = document.getElementById('image').files[0];
+            formData.append('image', imageFile);
+            
+            fetch('{{ url_for("admin_upload") }}', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('上传成功');
+                    location.reload();
+                } else {
+                    alert('上传失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('上传过程中出现错误');
+            });
+        });
+        
+        // 处理别名更新
+        document.querySelectorAll('.alias-form').forEach(form => {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const imageId = this.getAttribute('data-id');
+                const aliasInput = this.querySelector('.alias-input');
+                const newAlias = aliasInput.value;
+                
+                const formData = new FormData();
+                formData.append('id', imageId);
+                formData.append('alias', newAlias);
+                
+                fetch('{{ url_for("update_alias") }}', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('别名更新成功');
+                    } else {
+                        alert('更新失败');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('更新过程中出现错误');
+                });
+            });
+        });
+        
+        // 处理图片删除
+        document.querySelectorAll('.delete-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const imageId = this.getAttribute('data-id');
+                const filename = this.getAttribute('data-filename');
+                
+                if (!confirm(`确定要删除图片 "${filename}" 吗？`)) {
+                    return;
+                }
+                
+                const formData = new FormData();
+                formData.append('id', imageId);
+                
+                fetch('{{ url_for("delete_image") }}', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('删除成功');
+                        // 从页面中移除该行
+                        const row = document.getElementById(`image-row-${imageId}`);
+                        if (row) {
+                            row.remove();
+                        }
+                    } else {
+                        alert('删除失败: ' + data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('删除过程中出现错误');
+                });
+            });
+        });
+        
+        // 处理复制链接
+        document.querySelectorAll('.copy-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const filename = this.getAttribute('data-filename');
+                const url = window.location.origin + "{{ url_for('static', filename='') }}" + filename;
+                
+                // 显示正在复制的提示
+                const originalText = this.textContent;
+                this.textContent = '复制中...';
+                this.disabled = true;
+                
+                // 恢复按钮状态的函数
+                const restoreButton = () => {
+                    this.textContent = originalText;
+                    this.disabled = false;
+                };
+                
+                // 尝试使用 Clipboard API
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(url).then(() => {
+                        showNotification('链接已复制到剪贴板', 'success');
+                        setTimeout(restoreButton, 2000);
+                    }).catch(err => {
+                        console.error('复制失败: ', err);
+                        fallbackCopyTextToClipboard(url, () => {
+                            showNotification('链接已复制到剪贴板', 'success');
+                            setTimeout(restoreButton, 2000);
+                        }, () => {
+                            restoreButton();
+                        });
+                    });
+                } else {
+                    fallbackCopyTextToClipboard(url, () => {
+                        showNotification('链接已复制到剪贴板', 'success');
+                        setTimeout(restoreButton, 2000);
+                    }, () => {
+                        restoreButton();
+                    });
+                }
+            });
+        });
+        
+        // 显示通知消息
+        function showNotification(message, type) {
+            // 创建通知元素
+            const notification = document.createElement('div');
+            notification.textContent = message;
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 15px 20px;
+                border-radius: 4px;
+                color: white;
+                background-color: ${type === 'success' ? '#28a745' : '#dc3545'};
+                z-index: 1000;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // 3秒后自动移除通知
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 3000);
+        }
+        
+        // 降级方案：使用传统方法复制文本
+        function fallbackCopyTextToClipboard(text, successCallback, errorCallback) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";  // 避免滚动到底部
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    if (successCallback) successCallback();
+                } else {
+                    if (errorCallback) errorCallback();
+                    showNotification('复制失败，请手动选择并复制链接', 'error');
+                }
+            } catch (err) {
+                console.error('执行复制命令时出错', err);
+                if (errorCallback) errorCallback();
+                showNotification('复制失败，请手动选择并复制链接', 'error');
+            }
+            
+            document.body.removeChild(textArea);
+        }
+    </script>
+</body>
+</html>
